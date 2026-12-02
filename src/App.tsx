@@ -97,7 +97,7 @@ function YearTable({ results }: { results: StrategyResult[] }) {
         <table>
           <thead>
             <tr>
-              <th>Year</th><th>Age</th><th>Salary</th><th>Trad in</th><th>Roth in</th><th>Match</th><th>Tax savings</th><th>Invested</th>
+              <th>Year</th><th>Age</th><th>Salary</th><th>Trad in</th><th>Roth in</th><th>Match</th><th>Tax savings</th><th>Invest - Brokerage In</th>
               <th>Trad out</th><th>Roth out</th><th>Brokerage out</th><th>Soc. Sec.</th><th>Fed tax</th><th>State tax</th><th>Local tax</th>
               <th>Traditional</th><th>Roth</th><th>Brokerage</th><th>After-tax (today $)</th>
             </tr>
