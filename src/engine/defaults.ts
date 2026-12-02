@@ -10,7 +10,8 @@ export const DEFAULT_INPUTS: Inputs = {
   contributionMode: 'percent',
   contributionPct: 0.1,
   includeCatchUp: true,
-  employerMatchPct: 0.04,
+  matchRate: 1,
+  matchUpToPct: 0.04,
   startTrad: 0,
   startRoth: 0,
   startTaxable: 0,
@@ -30,6 +31,7 @@ export const DEFAULT_INPUTS: Inputs = {
   fedRateMultiplierRetirement: 1,
   indexBrackets: true,
   heirTaxRate: 0.24,
+  taxGainsAtEnd: false,
   customRothPct: null,
   startYear: 2026,
 };

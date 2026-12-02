@@ -35,7 +35,7 @@ age, end age (planning horizon).
 
 **Contributions**: employee contribution as % of salary or "max out"; catch-up
 contributions at 50+ (and the 60–63 super catch-up) when maxing; employer match
-(% of salary, always pre-tax in Phase 1); existing balances (Traditional, Roth, taxable
+(matches X% of your contributions up to Y% of salary; always pre-tax; employee + employer capped at the §415(c) limit, $72,000 in 2026); existing balances (Traditional, Roth, taxable
 + its cost basis).
 
 **Location**: current state + local tax (none / NYC / custom flat %), retirement state +
@@ -51,7 +51,8 @@ benefit (today's dollars) and claiming age, withdrawal order (see §4).
 whether brackets index with inflation (default yes).
 
 **Legacy**: heirs' tax rate on inherited Traditional balances (default 24%). Taxable
-accounts get a step-up in basis; Roth passes tax-free.
+accounts get a step-up in basis by default (toggle to tax unrealized gains as if sold in one
+year in the retirement state); Roth passes tax-free.
 
 ## 3. Tax engine (per year, per strategy)
 
@@ -94,7 +95,7 @@ indexing schedules.
 ## 4. Simulation
 
 **Working years** (age < retirement age)
-1. Salary grows; contribution = % × salary (or max limits, indexed); split per strategy.
+1. Salary grows; contribution = % × salary (or max limits, indexed and rounded down to $500 like the IRS); split per strategy.
    SECURE 2.0: catch-up contributions must be Roth when prior-year wages > $150k (indexed).
 2. Employer match → Traditional.
 3. Tax computed for each strategy (including taxable-account dividends).
@@ -114,6 +115,8 @@ indexing schedules.
 
 - After-tax net worth by year (real, today's dollars) per strategy; after-tax means
   Traditional × (1 − heirs' rate) + Roth + taxable (Phase 1 ignores embedded gains, per the step-up).
+- Traditional's yearly tax savings (this year, $/month, career average and total): the amount
+  to invest in the brokerage account for the result to hold.
 - Headline: Roth vs Traditional difference at end age ($ and %), depletion age if any.
 - Annual taxes paid by year per strategy and lifetime totals.
 - Retirement-state comparison: Roth advantage for every retirement state, given your

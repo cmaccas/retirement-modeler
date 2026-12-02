@@ -68,7 +68,14 @@ export const LIMITS_401K = {
   catchUp60to63: 11250,
   /** SECURE 2.0: catch-ups must be Roth if prior-year FICA wages exceed this (indexed). */
   rothCatchUpWageThreshold: 150000,
+  /** §415(c) annual additions limit: employee (excl. catch-up) + employer. */
+  totalAdditions: 72000,
 };
+
+/** IRS rounds indexed limits down: 401(k)/catch-up to $500, §415(c) to $1,000. */
+export function roundLimit(value: number, step: number): number {
+  return Math.floor(value / step) * step;
+}
 
 /** RMD start age for people born 1960 or later (SECURE 2.0). */
 export const RMD_START_AGE = 75;

@@ -7,7 +7,7 @@ const flat: Inputs = {
   ...DEFAULT_INPUTS,
   current: { state: 'TX', local: { kind: 'none' } },
   retirement: { state: 'TX', local: { kind: 'none' } },
-  employerMatchPct: 0, dividendYield: 0, socialSecurity: 0, heirTaxRate: 0, fillBracketRate: 0,
+  matchRate: 0, dividendYield: 0, socialSecurity: 0, heirTaxRate: 0, fillBracketRate: 0,
 };
 
 describe('simulate', () => {
@@ -57,5 +57,39 @@ describe('simulate', () => {
 
   it('state comparison covers all 51 jurisdictions', () => {
     expect(compareRetirementStates(DEFAULT_INPUTS)).toHaveLength(51);
+  });
+});
+
+describe('contribution limits and match', () => {
+  const tradS = { id: 'trad', label: 'T', rothPct: 0 };
+  it('employee deferrals cap at $24,500 in 2026', () => {
+    const r = simulateStrategy({ ...flat, contributionPct: 0.5 }, tradS).rows[0];
+    expect(r.contribTrad).toBe(24500);
+  });
+  it('indexed limit rounds down to $500', () => {
+    const r = simulateStrategy({ ...flat, contributionMode: 'max' }, tradS).rows[1];
+    expect(r.contribTrad % 500).toBe(0);
+  });
+  it('match formula: 50% of the first 6%', () => {
+    const r = simulateStrategy({ ...flat, matchRate: 0.5, matchUpToPct: 0.06, contributionPct: 0.1 }, tradS).rows[0];
+    expect(r.match).toBeCloseTo(0.5 * 0.06 * 120000, 2);
+    const low = simulateStrategy({ ...flat, matchRate: 0.5, matchUpToPct: 0.06, contributionPct: 0.02 }, tradS).rows[0];
+    expect(low.match).toBeCloseTo(0.5 * 0.02 * 120000, 2);
+  });
+  it('§415(c) caps employee + employer at $72,000', () => {
+    const r = simulateStrategy({ ...flat, salary: 500000, contributionMode: 'max', matchRate: 3, matchUpToPct: 0.2 }, tradS).rows[0];
+    expect(r.contribTrad + r.match).toBeCloseTo(72000, 0);
+  });
+  it('reports the yearly tax savings from Traditional', () => {
+    const res = simulateStrategy(flat, tradS);
+    expect(res.firstYearTaxSavings).toBeCloseTo(12000 * 0.22, 0);
+    expect(res.rows[0].taxSavings).toBeCloseTo(res.rows[0].extraInvested + res.rows[0].extraSpent, 6);
+  });
+  it('taxing gains at the end lowers Traditional more than Roth', () => {
+    const base = simulate(DEFAULT_INPUTS);
+    const taxed = simulate({ ...DEFAULT_INPUTS, taxGainsAtEnd: true });
+    const dropT = base.results[0].endingAfterTaxReal - taxed.results[0].endingAfterTaxReal;
+    const dropR = base.results[1].endingAfterTaxReal - taxed.results[1].endingAfterTaxReal;
+    expect(dropT).toBeGreaterThan(dropR);
   });
 });

@@ -36,6 +36,32 @@ function Headline({ trad, roth, inputs }: { trad: StrategyResult; roth: Strategy
   );
 }
 
+function SavingsCallout({ trad, inputs }: { trad: StrategyResult; inputs: Inputs }) {
+  const first = trad.firstYearTaxSavings;
+  if (first <= 0 && trad.avgTaxSavingsReal <= 0) return null;
+  const investing = inputs.extraInvestPct;
+  return (
+    <section className="card callout">
+      <div className="callout-main">
+        <div>
+          <p className="eyebrow">Traditional's tax savings this year</p>
+          <div className="stat-value">{usd(first)} <span className="per-month">≈ {usd(first / 12)}/month</span></div>
+        </div>
+        <div>
+          <p className="eyebrow">Average per working year</p>
+          <div className="stat-value small-stat">{usd(trad.avgTaxSavingsReal)}</div>
+          <div className="stat-sub">today's dollars · {usdShort(trad.totalTaxSavingsReal)} over your career</div>
+        </div>
+      </div>
+      <p className="muted small">
+        {investing >= 1
+          ? <>For this result to hold, invest this amount in a taxable brokerage account every year (it grows with your salary). If you spend it instead, Traditional's advantage shrinks; set "Share invested" below 100% to see how much.</>
+          : <>The model invests {pct(investing, 0)} of this ({usd(first * investing)} this year) and assumes you spend the rest.</>}
+      </p>
+    </section>
+  );
+}
+
 function SummaryCards({ results }: { results: StrategyResult[] }) {
   const theme = useTheme();
   return (
@@ -71,7 +97,7 @@ function YearTable({ results }: { results: StrategyResult[] }) {
         <table>
           <thead>
             <tr>
-              <th>Year</th><th>Age</th><th>Salary</th><th>Trad in</th><th>Roth in</th><th>Match</th><th>Extra invested</th>
+              <th>Year</th><th>Age</th><th>Salary</th><th>Trad in</th><th>Roth in</th><th>Match</th><th>Tax savings</th><th>Invested</th>
               <th>Trad out</th><th>Roth out</th><th>Taxable out</th><th>Soc. Sec.</th><th>Fed tax</th><th>State tax</th><th>Local tax</th>
               <th>Traditional</th><th>Roth</th><th>Taxable</th><th>After-tax (today $)</th>
             </tr>
@@ -80,7 +106,7 @@ function YearTable({ results }: { results: StrategyResult[] }) {
             {r.rows.map((row) => (
               <tr key={row.year} className={row.shortfall > 1 ? 'shortfall' : ''}>
                 <td>{row.year}</td><td>{row.age}</td>
-                {[row.salary, row.contribTrad, row.contribRoth, row.match, row.extraInvested, row.withdrawTrad, row.withdrawRoth,
+                {[row.salary, row.contribTrad, row.contribRoth, row.match, row.taxSavings, row.extraInvested, row.withdrawTrad, row.withdrawRoth,
                   row.withdrawTaxable, row.socialSecurity, row.fedTax, row.stateTax, row.localTax, row.balTrad, row.balRoth,
                   row.balTaxable, row.afterTaxNetWorthReal].map((v, i) => <td key={i}>{v ? usd(v) : '–'}</td>)}
               </tr>
@@ -146,7 +172,10 @@ export default function App() {
             )}
             <Toggle label="Include age-50+ catch-up" checked={inputs.includeCatchUp} onChange={set('includeCatchUp')}
               hint="Catch-ups must be Roth for people whose prior-year wages exceed $150k (SECURE 2.0)." />
-            <Percent label="Employer match (% of salary)" value={inputs.employerMatchPct} onChange={set('employerMatchPct')} hint="Match is pre-tax (Traditional) in both strategies." />
+            <div className="row2">
+              <Percent label="Employer matches" value={inputs.matchRate} step={5} onChange={set('matchRate')} hint="Share of your contributions the employer matches, e.g. 50% or 100%. Match is pre-tax (Traditional) in both strategies." />
+              <Percent label="…of your first (% of salary)" value={inputs.matchUpToPct} onChange={set('matchUpToPct')} hint="e.g. 50% of the first 6% of salary you contribute. Employer + your contributions are capped at the $72,000 total limit." />
+            </div>
             <div className="row2">
               <Money label="Traditional balance now" value={inputs.startTrad} onChange={set('startTrad')} />
               <Money label="Roth balance now" value={inputs.startRoth} onChange={set('startRoth')} />
@@ -194,6 +223,8 @@ export default function App() {
             <Toggle label="Brackets rise with inflation" checked={inputs.indexBrackets} onChange={set('indexBrackets')} />
             <Percent label="Heirs' tax rate on leftover Traditional" value={inputs.heirTaxRate} onChange={set('heirTaxRate')}
               hint="Used to value Traditional balances after tax. Roth and taxable (stepped-up basis) pass tax-free." />
+            <Toggle label="Tax brokerage gains at the end (as if sold)" checked={inputs.taxGainsAtEnd} onChange={set('taxGainsAtEnd')}
+              hint="Off: heirs inherit with a stepped-up basis, so unrealized gains are never taxed (current law). On: gains are taxed as if sold in one year in your retirement state." />
             <Toggle label="Also show a custom split" checked={inputs.customRothPct != null} onChange={(on) => set('customRothPct')(on ? 0.5 : null)} />
             {inputs.customRothPct != null && (
               <Percent label="Custom: share to Roth" value={inputs.customRothPct} step={5} onChange={(v) => set('customRothPct')(Math.min(1, Math.max(0, v)))} />
@@ -207,6 +238,7 @@ export default function App() {
           ) : (
             <>
               <Headline trad={trad} roth={roth} inputs={deferred} />
+              <SavingsCallout trad={trad} inputs={deferred} />
               <SummaryCards results={sim.results} />
 
               <section className="card">
@@ -252,6 +284,8 @@ export default function App() {
                 <h3>How this works</h3>
                 <ul>
                   <li>Both strategies put the same amount into the 401(k). Traditional lowers your taxes now; that savings is invested or spent per your setting.</li>
+                  <li>Contributions are capped at the IRS limits ($24,500 in 2026, plus catch-ups at 50+ and 60–63), and you plus your employer are capped at $72,000. Limits rise with inflation, rounded down like the IRS does.</li>
+                  <li>Brokerage dividends are taxed every year; gains are taxed when sold in retirement. Gains still unsold at the end are untaxed (stepped-up basis) unless you turn on the option to tax them.</li>
                   <li>In retirement, each strategy withdraws enough to cover the same after-tax spending. Leftover wealth is compared at the end.</li>
                   <li>2026 federal brackets, standard deduction, senior deduction, Social Security taxation, capital-gains rates and NIIT; 2026 state brackets for all 50 states + DC; NYC tax; state retirement-income exclusions; required minimum distributions at 75.</li>
                   <li>New York's supplemental tax on incomes above $107,650 is included.</li>

@@ -1,5 +1,5 @@
 import type { Inputs, Strategy, StrategyResult, SimulationResult, YearRow, Location } from './types';
-import { LIMITS_401K, RMD_START_AGE, rmdDivisor, FED_BRACKETS } from './data/federal';
+import { LIMITS_401K, RMD_START_AGE, rmdDivisor, FED_BRACKETS, roundLimit } from './data/federal';
 import { computeTax, inflationScale, federalTax, bracketTop, type TaxContext, type IncomeItems } from './tax';
 import { STATES } from './data/states';
 
@@ -39,6 +39,9 @@ export function simulateStrategy(inputs: Inputs, strategy: Strategy): StrategyRe
   let lifetimeTaxReal = 0;
   let extraSpentReal = 0;
   let depletionAge: number | null = null;
+  let taxSavingsReal = 0;
+  let workYears = 0;
+  let firstYearSavings = 0;
   const years = Math.max(0, I.endAge - I.currentAge);
 
   for (let i = 0; i < years; i++) {
@@ -55,15 +58,15 @@ export function simulateStrategy(inputs: Inputs, strategy: Strategy): StrategyRe
 
     const row: YearRow = {
       year, age, phase: working ? 'work' : 'retire', salary: 0, contribTrad: 0, contribRoth: 0, match: 0,
-      extraInvested: 0, extraSpent: 0, withdrawTrad: 0, withdrawRoth: 0, withdrawTaxable: 0, rmd: 0,
+      taxSavings: 0, extraInvested: 0, extraSpent: 0, withdrawTrad: 0, withdrawRoth: 0, withdrawTaxable: 0, rmd: 0,
       socialSecurity: 0, spending: 0, fedTax: 0, stateTax: 0, localTax: 0, totalTax: 0,
       balTrad: 0, balRoth: 0, balTaxable: 0, basisTaxable: 0, afterTaxNetWorth: 0, afterTaxNetWorthReal: 0, shortfall: 0,
     };
 
     if (working) {
       const salary = I.salary * Math.pow(1 + I.salaryGrowth, i);
-      const limit = LIMITS_401K.employee * scale;
-      const catchUp = age >= 60 && age <= 63 ? LIMITS_401K.catchUp60to63 * scale : age >= 50 ? LIMITS_401K.catchUp50 * scale : 0;
+      const limit = roundLimit(LIMITS_401K.employee * scale, 500);
+      const catchUp = age >= 60 && age <= 63 ? roundLimit(LIMITS_401K.catchUp60to63 * scale, 500) : age >= 50 ? roundLimit(LIMITS_401K.catchUp50 * scale, 500) : 0;
       const cap = limit + (I.includeCatchUp ? catchUp : 0);
       const desired = I.contributionMode === 'max' ? cap : I.contributionPct * salary;
       const employee = Math.max(0, Math.min(desired, cap, salary));
@@ -73,7 +76,10 @@ export function simulateStrategy(inputs: Inputs, strategy: Strategy): StrategyRe
       const catchMustBeRoth = priorWages > LIMITS_401K.rothCatchUpWageThreshold * scale;
       const rothContrib = basePart * strategy.rothPct + catchPart * (catchMustBeRoth ? 1 : strategy.rothPct);
       const tradContrib = employee - rothContrib;
-      const match = I.employerMatchPct * salary;
+      // Employer match on employee contributions, trimmed to the §415(c) total-additions limit.
+      const rawMatch = I.matchRate * Math.min(employee, I.matchUpToPct * salary);
+      const additionsCap = Math.min(roundLimit(LIMITS_401K.totalAdditions * scale, 1000), salary);
+      const match = Math.max(0, Math.min(rawMatch, additionsCap - basePart));
 
       const div = taxable * I.dividendYield;
       const base: IncomeItems = { wages: salary, tradDeferral: 0, tradWithdrawal: 0, qualifiedIncome: 0, socialSecurity: 0 };
@@ -93,10 +99,13 @@ export function simulateStrategy(inputs: Inputs, strategy: Strategy): StrategyRe
 
       Object.assign(row, {
         salary, contribTrad: tradContrib, contribRoth: rothContrib, match,
-        extraInvested: invested, extraSpent: extra - invested,
+        taxSavings: extra, extraInvested: invested, extraSpent: extra - invested,
         fedTax: t2.fed, stateTax: t2.state, localTax: t2.local, totalTax: t2.total,
       });
       extraSpentReal += (extra - invested) / infl;
+      taxSavingsReal += extra / infl;
+      workYears++;
+      if (i === 0) firstYearSavings = extra;
     } else {
       const need = I.retirementSpending * infl;
       const ss = age >= I.ssClaimAge ? I.socialSecurity * infl : 0;
@@ -176,7 +185,13 @@ export function simulateStrategy(inputs: Inputs, strategy: Strategy): StrategyRe
     basis = Math.max(0, Math.min(basis, taxable));
 
     const endInfl = Math.pow(1 + I.inflation, i + 1);
-    const atnw = trad * (1 - I.heirTaxRate) + roth + taxable;
+    let gainsTax = 0;
+    if (I.taxGainsAtEnd && taxable > basis) {
+      // Tax on unrealized gains if sold in one year (retirement location, no other income).
+      const endCtx: TaxContext = { ...ctx, location: I.retirement, age: Math.max(age, I.retirementAge), fedRateMultiplier: I.fedRateMultiplierRetirement };
+      gainsTax = computeTax({ wages: 0, tradDeferral: 0, tradWithdrawal: 0, qualifiedIncome: taxable - basis, socialSecurity: 0 }, endCtx).total;
+    }
+    const atnw = trad * (1 - I.heirTaxRate) + roth + taxable - gainsTax;
     Object.assign(row, {
       balTrad: trad, balRoth: roth, balTaxable: taxable, basisTaxable: basis,
       afterTaxNetWorth: atnw, afterTaxNetWorthReal: atnw / endInfl,
@@ -192,6 +207,9 @@ export function simulateStrategy(inputs: Inputs, strategy: Strategy): StrategyRe
     endingAfterTaxReal: last ? last.afterTaxNetWorthReal : 0,
     lifetimeTaxReal,
     totalSpentExtraReal: extraSpentReal,
+    firstYearTaxSavings: firstYearSavings,
+    avgTaxSavingsReal: workYears ? taxSavingsReal / workYears : 0,
+    totalTaxSavingsReal: taxSavingsReal,
     depletionAge,
   };
 }

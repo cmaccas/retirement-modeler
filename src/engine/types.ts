@@ -27,7 +27,9 @@ export type Inputs = {
   contributionMode: 'percent' | 'max';
   contributionPct: number; // used when mode = percent
   includeCatchUp: boolean; // used when mode = max
-  employerMatchPct: number; // % of salary, goes to Traditional
+  /** Employer matches `matchRate` of your contributions, up to `matchUpToPct` of salary. Goes to Traditional. */
+  matchRate: number;
+  matchUpToPct: number;
 
   startTrad: number;
   startRoth: number;
@@ -55,6 +57,8 @@ export type Inputs = {
   fedRateMultiplierRetirement: number;
   indexBrackets: boolean;
   heirTaxRate: number;
+  /** Value the taxable account as if sold (gains taxed) instead of stepped-up basis at death. */
+  taxGainsAtEnd: boolean;
 
   /** Custom split strategy: share of employee contributions that go Roth (null = hide). */
   customRothPct: number | null;
@@ -72,6 +76,7 @@ export type YearRow = {
   contribTrad: number;
   contribRoth: number;
   match: number;
+  taxSavings: number; // this year's tax cut from Traditional deferrals
   extraInvested: number;
   extraSpent: number;
   withdrawTrad: number;
@@ -99,6 +104,9 @@ export type StrategyResult = {
   endingAfterTaxReal: number;
   lifetimeTaxReal: number;
   totalSpentExtraReal: number;
+  firstYearTaxSavings: number; // today's dollars
+  avgTaxSavingsReal: number; // average per working year, today's dollars
+  totalTaxSavingsReal: number;
   depletionAge: number | null;
 };
 

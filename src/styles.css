@@ -148,3 +148,9 @@ tr.shortfall td { background: var(--shortfall); }
   .scen-row { grid-template-columns: 1fr 1fr; }
   .scen-bar { grid-column: 1 / -1; }
 }
+.callout-main { display: flex; gap: 40px; flex-wrap: wrap; align-items: flex-end; }
+.callout .stat-value { margin-top: 2px; }
+.callout p.muted { margin: 10px 0 0; }
+.per-month { font-size: 1rem; font-weight: 500; color: var(--muted); }
+.small-stat { font-size: 1.4rem; }
+.eyebrow { margin: 0; }
