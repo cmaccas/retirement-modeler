@@ -98,8 +98,8 @@ function YearTable({ results }: { results: StrategyResult[] }) {
           <thead>
             <tr>
               <th>Year</th><th>Age</th><th>Salary</th><th>Trad in</th><th>Roth in</th><th>Match</th><th>Tax savings</th><th>Invested</th>
-              <th>Trad out</th><th>Roth out</th><th>Taxable out</th><th>Soc. Sec.</th><th>Fed tax</th><th>State tax</th><th>Local tax</th>
-              <th>Traditional</th><th>Roth</th><th>Taxable</th><th>After-tax (today $)</th>
+              <th>Trad out</th><th>Roth out</th><th>Brokerage out</th><th>Soc. Sec.</th><th>Fed tax</th><th>State tax</th><th>Local tax</th>
+              <th>Traditional</th><th>Roth</th><th>Brokerage</th><th>After-tax (today $)</th>
             </tr>
           </thead>
           <tbody>
@@ -193,8 +193,8 @@ export default function App() {
             <Percent label="Share invested (rest is spent)" value={inputs.extraInvestPct} step={5} min={0} max={100} onChange={(v) => set('extraInvestPct')(Math.min(1, Math.max(0, v)))}
               hint="Traditional lowers your tax bill today. This is how much of that savings you invest in a taxable brokerage account." />
             <div className="row2">
-              <Money label="Taxable account now" value={inputs.startTaxable} onChange={set('startTaxable')} />
-              <Money label="Its cost basis" value={inputs.startTaxableBasis} onChange={set('startTaxableBasis')} />
+              <Money label="Brokerage balance now" value={inputs.startTaxable} onChange={set('startTaxable')} />
+              <Money label="Brokerage cost basis" hint="What you originally paid for the investments in it. Gains above this are taxed when sold." value={inputs.startTaxableBasis} onChange={set('startTaxableBasis')} />
             </div>
           </Section>
 
@@ -205,7 +205,7 @@ export default function App() {
               <Num label="Claim at" value={inputs.ssClaimAge} min={62} max={70} onChange={set('ssClaimAge')} />
             </div>
             <Select label="Withdraw from first" value={inputs.withdrawalOrder} onChange={set('withdrawalOrder')}
-              options={[{ value: 'taxable-first', label: 'Taxable, then Traditional, then Roth' }, { value: 'traditional-first', label: 'Traditional, then taxable, then Roth' }]} />
+              options={[{ value: 'taxable-first', label: 'Brokerage, then Traditional, then Roth' }, { value: 'traditional-first', label: 'Traditional, then brokerage, then Roth' }]} />
             <Select label="Fill low brackets with Traditional" value={String(inputs.fillBracketRate)} onChange={(v) => set('fillBracketRate')(Number(v))}
               hint="Each year, withdraw Traditional money up to the top of this federal bracket, even if you don't need it all (the extra is reinvested)."
               options={[{ value: '0', label: 'Off' }, { value: '0.1', label: 'Up to 10% bracket' }, { value: '0.12', label: 'Up to 12% bracket' }, { value: '0.22', label: 'Up to 22% bracket' }, { value: '0.24', label: 'Up to 24% bracket' }]} />
@@ -218,13 +218,13 @@ export default function App() {
             </div>
             <div className="row2">
               <Percent label="Inflation" value={inputs.inflation} onChange={set('inflation')} />
-              <Percent label="Dividend yield" value={inputs.dividendYield} step={0.1} onChange={set('dividendYield')} hint="Taxed every year in the taxable account." />
+              <Percent label="Dividend yield" value={inputs.dividendYield} step={0.1} onChange={set('dividendYield')} hint="Taxed every year in the brokerage account." />
             </div>
             <Num label="Federal tax rates in retirement (× today)" value={inputs.fedRateMultiplierRetirement} step={0.05} min={0.5} max={2} onChange={set('fedRateMultiplierRetirement')}
               hint="1.0 = today's law. 1.2 = rates 20% higher in retirement." />
             <Toggle label="Brackets rise with inflation" checked={inputs.indexBrackets} onChange={set('indexBrackets')} />
             <Percent label="Heirs' tax rate on leftover Traditional" value={inputs.heirTaxRate} onChange={set('heirTaxRate')}
-              hint="Used to value Traditional balances after tax. Roth and taxable (stepped-up basis) pass tax-free." />
+              hint="Used to value Traditional balances after tax. Roth and brokerage (stepped-up basis) pass tax-free." />
             <Toggle label="Tax brokerage gains at the end (as if sold)" checked={inputs.taxGainsAtEnd} onChange={set('taxGainsAtEnd')}
               hint="Off: heirs inherit with a stepped-up basis, so unrealized gains are never taxed (current law). On: gains are taxed as if sold in one year in your retirement state." />
             <Toggle label="Also show a custom split" checked={inputs.customRothPct != null} onChange={(on) => set('customRothPct')(on ? 0.5 : null)} />
