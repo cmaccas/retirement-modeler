@@ -132,7 +132,6 @@ indexing schedules.
 
 - Phase 2 (done): NY recapture, saved-scenario comparison, sensitivity chart, work×retirement
   state heatmap. Hosting moved to GitHub Pages (Netlify account blocked by credits).
-- Next: ESPP tool (defaults: 10% discount, 3-month periods, lookback, holding period TBD).
 - Phase 2b: Roth IRA / backdoor Roth as an extra-money option, Roth conversions in
   low-income years, state Social Security exemption detail, remaining state retirement breaks
   (ME, VA, HI).
@@ -173,3 +172,28 @@ yield, savings-account-equivalent yield, balance after N years, taxes paid, mont
 Yields are user inputs; defaults are late-2026 typical values and need periodic refresh.
 
 The visitor's filing status, income and location are shared between tools via localStorage.
+
+---
+
+# ESPP tool (`/espp/`)
+
+Defaults match the owner's plan: 10% discount, 3-month offering/purchase periods, lookback,
+6-month required hold after purchase, 10% contribution.
+
+**Mechanics**: one year of purchases. Purchase price = (1 − discount) × (lookback ? min(start,
+end) : end). §423 $25,000 limit on stock bought per calendar year, valued at offering-start
+price (excess contributions refunded).
+
+**Sale strategies**: sell as soon as allowed (purchase + required hold); hold 1 year after
+purchase (13 months, long-term); hold for a qualifying disposition (> 2 years from offering
+start and > 1 year from purchase).
+
+**Taxes** (shared engine, incl. state/NYC): disqualifying → spread at purchase is ordinary
+(wage) income, rest short/long-term by holding time. Qualifying → ordinary = min(actual gain,
+discount × offering-start price), rest long-term; no ordinary income on a loss. Capital losses
+net against gains, then up to $3,000 against ordinary income (no carryforward). No FICA.
+
+**Outcomes**: 2,000 seeded lognormal monthly price paths from expected return and volatility;
+per strategy: median, 10th/90th percentile, chance of loss, flat-price result, breakeven drop,
+median return and annualized return (money held ≈ half a period + time to sale). Plus a
+deterministic chart of after-tax profit vs. the stock's move between purchase and sale.

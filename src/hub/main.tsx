@@ -11,6 +11,7 @@ if (window.location.hash.length > 1) {
 const BLURBS: Record<string, string> = {
   retirement: 'Which leaves you richer, given where you live now, where you retire, your income, and whether you invest the tax savings.',
   savings: 'High-yield savings vs. Treasury bills, money market funds, munis and I bonds, after federal, state and city taxes.',
+  espp: 'What your plan is worth after tax with a discount and lookback, and what holding for the lower tax rate is worth versus the risk.',
 };
 
 function Hub() {
@@ -29,11 +30,6 @@ function Hub() {
             <span className="hub-go">Open →</span>
           </a>
         ))}
-        <div className="card hub-card soon">
-          <h2>Employee stock purchase plan (ESPP)</h2>
-          <p className="muted">Returns with a discount and lookback, and what holding for the lower tax rate is worth versus the risk.</p>
-          <span className="hub-go muted">Coming soon</span>
-        </div>
       </div>
       <p className="muted small hub-foot">For education only, not tax or investment advice.</p>
     </div>

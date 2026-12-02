@@ -12,6 +12,7 @@ export default defineConfig({
         hub: resolve(__dirname, 'index.html'),
         retirement: resolve(__dirname, 'retirement/index.html'),
         savings: resolve(__dirname, 'savings/index.html'),
+        espp: resolve(__dirname, 'espp/index.html'),
       },
     },
   },
