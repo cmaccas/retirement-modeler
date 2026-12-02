@@ -52,6 +52,12 @@ export type IncomeItems = {
   tradWithdrawal: number;
   qualifiedIncome: number; // qualified dividends + LTCG realized
   socialSecurity: number;
+  /** Interest and other ordinary investment income (in federal AGI, subject to NIIT). */
+  ordinaryInvestment?: number;
+  /** Income included federally but exempt for state/local (e.g. U.S. Treasury interest). */
+  stateSubtraction?: number;
+  /** Income exempt federally but taxable for state/local (e.g. out-of-state muni interest). */
+  stateAddition?: number;
 };
 
 export type TaxBreakdown = {
@@ -69,7 +75,8 @@ const people = (fs: FilingStatus) => (fs === 'mfj' ? 2 : 1);
 export function federalTax(inc: IncomeItems, ctx: TaxContext) {
   const fs = ctx.filingStatus;
   const s = ctx.scale;
-  const nonSsIncome = inc.wages - inc.tradDeferral + inc.tradWithdrawal + inc.qualifiedIncome;
+  const invest = inc.ordinaryInvestment ?? 0;
+  const nonSsIncome = inc.wages - inc.tradDeferral + inc.tradWithdrawal + inc.qualifiedIncome + invest;
   const taxableSS = taxableSocialSecurity(inc.socialSecurity, nonSsIncome, fs);
   const agi = nonSsIncome + taxableSS;
 
@@ -90,7 +97,7 @@ export function federalTax(inc: IncomeItems, ctx: TaxContext) {
   // Preferential income stacks on top of ordinary income.
   const ltcg = LTCG_BRACKETS[fs];
   const prefTax = bracketTax(ordinary + pref, ltcg, s) - bracketTax(ordinary, ltcg, s);
-  const niit = NIIT.rate * Math.min(inc.qualifiedIncome, Math.max(0, agi - NIIT.threshold[fs]));
+  const niit = NIIT.rate * Math.min(inc.qualifiedIncome + invest, Math.max(0, agi - NIIT.threshold[fs]));
 
   const fed = (ordTax + prefTax + niit) * ctx.fedRateMultiplier;
   return { agi, taxable, fed, taxableSS };
@@ -158,7 +165,7 @@ export function stateAndLocalTax(inc: IncomeItems, fedAgi: number, taxableSS: nu
   const fs = ctx.filingStatus;
   const s = ctx.scale;
 
-  let stateAgi = fedAgi;
+  let stateAgi = fedAgi + (inc.stateAddition ?? 0) - (inc.stateSubtraction ?? 0);
   if (st.contributionsNotDeductible) stateAgi += inc.tradDeferral;
 
   // Social Security

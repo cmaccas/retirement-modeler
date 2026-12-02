@@ -132,7 +132,8 @@ indexing schedules.
 
 - Phase 2 (done): NY recapture, saved-scenario comparison, sensitivity chart, work×retirement
   state heatmap. Hosting moved to GitHub Pages (Netlify account blocked by credits).
-- Phase 2b (next): Roth IRA / backdoor Roth as an extra-money option, Roth conversions in
+- Next: ESPP tool (defaults: 10% discount, 3-month periods, lookback, holding period TBD).
+- Phase 2b: Roth IRA / backdoor Roth as an extra-money option, Roth conversions in
   low-income years, state Social Security exemption detail, remaining state retirement breaks
   (ME, VA, HI).
 - Phase 3: **Monte Carlo returns** (historical bootstrap + lognormal), success-probability
@@ -146,3 +147,29 @@ indexing schedules.
 - LTCG 0/15/20% thresholds: $49,450 / $545,500 single; $98,900 / $613,700 MFJ.
 - Tax Foundation, State Individual Income Tax Rates and Brackets 2026.
 - NYC resident rates 3.078%–3.876%.
+
+---
+
+# Savings tool (`/savings/`)
+
+Compares where to keep cash by **after-tax yield**, for the visitor's income, filing status
+and location.
+
+**Options and tax treatment**
+| Option | Federal | State / local |
+|---|---|---|
+| High-yield savings / CD | Taxed | Taxed |
+| Treasury bills (direct) | Taxed | Exempt |
+| Treasury / government money market fund | Taxed | Exempt for the fund's U.S.-government share; CA, CT, NY require ≥50% or nothing is exempt |
+| National muni money market | Exempt | Taxed (except IN) |
+| In-state muni money market | Exempt | Exempt (except IL, IA, OK, WI) |
+| I bonds | Deferred to cash-out | Exempt; $10k/yr limit, 1-yr lock, 3-month interest penalty under 5 years |
+
+**Method**: interest is stacked on top of salary; tax = tax(with interest) − tax(without),
+using the shared engine (incl. NIIT and NY recapture). Monthly compounding; each year's tax is
+paid from the account. Outputs: marginal rate on bank interest (fed/state/local), after-tax
+yield, savings-account-equivalent yield, balance after N years, taxes paid, months to goal.
+
+Yields are user inputs; defaults are late-2026 typical values and need periodic refresh.
+
+The visitor's filing status, income and location are shared between tools via localStorage.

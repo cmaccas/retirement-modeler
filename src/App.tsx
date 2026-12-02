@@ -9,6 +9,8 @@ import { StrategyLineChart, StateComparisonChart, DollarsToggle, type Dollars } 
 import { usd, usdShort, pct } from './ui/format';
 import { useTheme, seriesColor } from './ui/theme';
 import { readInputsFromHash, writeInputsToHash } from './ui/urlState';
+import { Nav } from './ui/Nav';
+import { writeProfile } from './ui/profile';
 
 function locationLabel(loc: Inputs['current']) {
   const st = STATE_BY_CODE[loc.state]?.name ?? loc.state;
@@ -128,6 +130,7 @@ export default function App() {
   const set = <K extends keyof Inputs>(k: K) => (v: Inputs[K]) => setInputs((p) => ({ ...p, [k]: v }));
 
   useEffect(() => { writeInputsToHash(inputs); }, [inputs]);
+  useEffect(() => { writeProfile({ filingStatus: inputs.filingStatus, salary: inputs.salary, location: inputs.current }); }, [inputs.filingStatus, inputs.salary, inputs.current]);
 
   const deferred = useDeferredValue(inputs);
   const sim = useMemo(() => simulate(deferred), [deferred]);
@@ -139,6 +142,7 @@ export default function App() {
 
   return (
     <div className="app">
+      <Nav active="retirement" />
       <header className="top">
         <div>
           <h1>Traditional vs Roth 401(k)</h1>

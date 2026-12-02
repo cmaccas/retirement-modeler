@@ -1,8 +1,12 @@
-# Traditional vs Roth 401(k) Modeler
+# Tax-Smart Money Tools
 
-Static React + TypeScript site that compares Traditional and Roth 401(k) contributions,
-accounting for where you live now, where you retire, income, and what you do with the
-tax savings. See [SPEC.md](SPEC.md) for the model.
+Static React + TypeScript site of calculators that share one tax engine (2026 federal,
+all 50 states + DC, NYC). Live at https://cmaccas.github.io/retirement-modeler/
+
+- `/` — hub page
+- `/retirement/` — Traditional vs Roth 401(k) (see [SPEC.md](SPEC.md))
+- `/savings/` — where to keep cash: HYSA vs Treasuries, money market funds, munis, I bonds after tax
+- ESPP — planned
 
 ## Develop
 
@@ -15,7 +19,8 @@ npm run build    # production build in dist/
 
 ## Structure
 
-- `src/engine/` — pure calculation engine (no UI). `data/` holds 2026 federal and state tax data.
+- `src/engine/` — pure calculation engine (no UI). `data/` holds 2026 federal and state tax data; `savings.ts` is the savings tool's engine.
+- `index.html`, `retirement/index.html`, `savings/index.html` — one HTML entry per page (Vite multi-page build).
 - `src/ui/` — inputs, charts, formatting, URL scenario sharing.
 - `netlify.toml` — Netlify builds with `npm run build` and publishes `dist/`.
 - `.github/workflows/pages.yml` — every push to `main` runs the tests, builds, and publishes to GitHub Pages (https://cmaccas.github.io/retirement-modeler/).

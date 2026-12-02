@@ -160,3 +160,27 @@ tr.shortfall td { background: var(--shortfall); }
 .seg button { background: transparent; color: var(--text); border: 0; border-radius: 0; padding: 5px 12px; font-size: 0.82rem; }
 .seg button + button { border-left: 1px solid var(--border); }
 .seg button.active { background: var(--accent); color: #fff; }
+
+.site-nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 0 0 14px; margin-bottom: 18px; border-bottom: 1px solid var(--border); }
+.site-nav a { color: var(--text); text-decoration: none; }
+.brand { font-weight: 700; letter-spacing: -0.01em; }
+.nav-links { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.nav-links a { padding: 6px 12px; border-radius: 8px; font-size: 0.9rem; color: var(--muted); }
+.nav-links a:hover { background: var(--surface); color: var(--text); }
+.nav-links a[aria-current="page"] { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+.nav-soon { font-size: 0.85rem; color: var(--muted); padding: 6px 12px; opacity: 0.7; }
+.hub-head { margin: 12px 0 24px; max-width: 760px; }
+.hub-head h1 { font-size: 2rem; }
+.hub-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.hub-card { text-decoration: none; color: var(--text); display: flex; flex-direction: column; gap: 8px; transition: border-color 0.15s; }
+a.hub-card:hover { border-color: var(--accent); }
+.hub-card h2 { font-size: 1.15rem; }
+.hub-card p { margin: 0; flex: 1; }
+.hub-go { color: var(--accent); font-weight: 600; font-size: 0.9rem; }
+.hub-card.soon { opacity: 0.75; }
+.hub-foot { margin-top: 24px; }
+.opt-row { display: flex; flex-direction: column; gap: 8px; padding: 8px 0; border-top: 1px solid var(--border); }
+.rate-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin: 10px 0 6px; }
+.savings-table { width: 100%; }
+.savings-table .left, th.left { text-align: left; }
+.headline h2 strong { font-weight: 700; }
