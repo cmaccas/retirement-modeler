@@ -18,6 +18,7 @@ npm run build    # production build in dist/
 - `src/engine/` — pure calculation engine (no UI). `data/` holds 2026 federal and state tax data.
 - `src/ui/` — inputs, charts, formatting, URL scenario sharing.
 - `netlify.toml` — Netlify builds with `npm run build` and publishes `dist/`.
+- `.github/workflows/pages.yml` — every push to `main` runs the tests, builds, and publishes to GitHub Pages (https://cmaccas.github.io/retirement-modeler/).
 
 ## Updating tax data each year
 
