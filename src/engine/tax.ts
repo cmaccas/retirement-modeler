@@ -121,6 +121,37 @@ function retirementExclusion(st: StateTax, withdrawal: number, agi: number, ctx:
   }
 }
 
+/** NY supplemental tax constants (Tax Law §601(d-1)). */
+const NY_RECAPTURE = { agiThreshold: 107650, phaseWidth: 50000, flatAbove: 25000000 };
+
+/**
+ * New York State tax including the supplemental "benefit recapture" tax.
+ * Above $107,650 of NY AGI, the benefit of lower brackets is clawed back, phased in over
+ * $50,000 of AGI per tier, so that high earners pay their top bracket rate on all income.
+ */
+export function nyStateTax(taxable: number, nyAgi: number, brackets: Bracket[], s: number): number {
+  const normal = bracketTax(taxable, brackets, s);
+  if (taxable <= 0 || nyAgi <= NY_RECAPTURE.agiThreshold * s) return normal;
+  const topRate = brackets[brackets.length - 1].rate;
+  if (nyAgi > NY_RECAPTURE.flatAbove * s) return taxable * topRate;
+
+  let k = 0;
+  while (k + 1 < brackets.length && taxable > brackets[k + 1].over * s) k++;
+  const rate = brackets[k].rate;
+  const bottom = brackets[k].over * s;
+  const phase = (start: number) => Math.min(1, Math.max(0, (nyAgi - start) / (NY_RECAPTURE.phaseWidth * s)));
+
+  // First recapture tier: the bracket containing the $107,650 threshold or below it.
+  if (k === 0 || bottom <= NY_RECAPTURE.agiThreshold * s) {
+    return normal + (rate * taxable - normal) * phase(NY_RECAPTURE.agiThreshold * s);
+  }
+  // Higher tiers: previous tier fully recaptured, plus this tier's increment phased in.
+  const prevRate = brackets[k - 1].rate;
+  const recaptureBase = prevRate * bottom - bracketTax(bottom, brackets, s);
+  const incremental = (rate - prevRate) * bottom;
+  return normal + recaptureBase + incremental * phase(bottom);
+}
+
 export function stateAndLocalTax(inc: IncomeItems, fedAgi: number, taxableSS: number, ctx: TaxContext) {
   const st = STATE_BY_CODE[ctx.location.state];
   if (!st) throw new Error(`Unknown state ${ctx.location.state}`);
@@ -142,7 +173,9 @@ export function stateAndLocalTax(inc: IncomeItems, fedAgi: number, taxableSS: nu
   let stateTaxable = 0;
   if (!st.noIncomeTax) {
     stateTaxable = Math.max(0, stateAgi - st.stdDeduction[fs] * s - st.exemption[fs] * s);
-    state = bracketTax(stateTaxable, st.brackets[fs], s);
+    state = st.code === 'NY'
+      ? nyStateTax(stateTaxable, stateAgi, st.brackets[fs], s)
+      : bracketTax(stateTaxable, st.brackets[fs], s);
   }
 
   let local = 0;

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { computeTax, bracketTax, taxableSocialSecurity } from '../tax';
+import { computeTax, bracketTax, taxableSocialSecurity, nyStateTax } from '../tax';
+import { STATE_BY_CODE } from '../data/states';
 import { FED_BRACKETS } from '../data/federal';
 import type { TaxContext } from '../tax';
 
@@ -68,5 +69,39 @@ describe('state & local', () => {
     const young = computeTax({ ...wages(0), tradWithdrawal: 30000 }, ctx({ age: 55, location: loc })).state;
     const old = computeTax({ ...wages(0), tradWithdrawal: 30000 }, ctx({ age: 60, location: loc })).state;
     expect(old).toBeLessThan(young);
+  });
+});
+
+describe('NY supplemental tax (recapture)', () => {
+  const S = STATE_BY_CODE.NY.brackets.single;
+  const M = STATE_BY_CODE.NY.brackets.mfj;
+  it('no recapture at or below $107,650 AGI', () => {
+    expect(nyStateTax(99650, 107650, S, 1)).toBeCloseTo(bracketTax(99650, S), 2);
+  });
+  it('fully flat 5.9% at AGI $157,650+ within the 5.9% bracket', () => {
+    expect(nyStateTax(150000, 158000, S, 1)).toBeCloseTo(150000 * 0.059, 2);
+  });
+  it('half phased at AGI $132,650', () => {
+    const n = bracketTax(124650, S);
+    expect(nyStateTax(124650, 132650, S, 1)).toBeCloseTo(n + (0.059 * 124650 - n) / 2, 2);
+  });
+  it('flat 6.85% once AGI is $50k into the 6.85% bracket', () => {
+    expect(nyStateTax(292000, 300000, S, 1)).toBeCloseTo(292000 * 0.0685, 2);
+  });
+  it('continuous at the 6.85% bracket edge', () => {
+    const below = nyStateTax(215400, 215400, S, 1);
+    const above = nyStateTax(215401, 215401, S, 1);
+    expect(Math.abs(above - below)).toBeLessThan(5);
+  });
+  it('MFJ second tier starts at the 5.9% bracket ($161,550)', () => {
+    expect(nyStateTax(250000, 266100, M, 1)).toBeCloseTo(250000 * 0.059, 2);
+  });
+  it('monotonic in income', () => {
+    let prev = 0;
+    for (let t = 50000; t < 1300000; t += 2500) {
+      const v = nyStateTax(t, t + 8000, S, 1);
+      expect(v).toBeGreaterThanOrEqual(prev - 1e-6);
+      prev = v;
+    }
   });
 });

@@ -1,5 +1,8 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { simulate, compareRetirementStates, STATE_BY_CODE, type Inputs, type StrategyResult } from './engine';
+import { simulate, compareRetirementStates, sensitivity, STATE_BY_CODE, type Inputs, type StrategyResult } from './engine';
+import { Tornado } from './ui/Tornado';
+import { StateHeatmap } from './ui/Heatmap';
+import { Scenarios } from './ui/Scenarios';
 import { DEFAULT_INPUTS } from './engine';
 import { Money, Percent, Num, Select, Toggle, LocationField, Section } from './ui/fields';
 import { StrategyLineChart, StateComparisonChart } from './ui/charts';
@@ -101,6 +104,7 @@ export default function App() {
   const deferred = useDeferredValue(inputs);
   const sim = useMemo(() => simulate(deferred), [deferred]);
   const states = useMemo(() => compareRetirementStates(deferred), [deferred]);
+  const sens = useMemo(() => sensitivity(deferred), [deferred]);
   const trad = sim.results.find((r) => r.strategy.id === 'trad')!;
   const roth = sim.results.find((r) => r.strategy.id === 'roth')!;
   const valid = inputs.currentAge < inputs.endAge && inputs.retirementAge <= inputs.endAge;
@@ -211,6 +215,14 @@ export default function App() {
                 <StrategyLineChart results={sim.results} theme={theme} retirementAge={deferred.retirementAge} kind="networth" inflation={deferred.inflation} />
               </section>
 
+              <Scenarios inputs={inputs} defaults={DEFAULT_INPUTS} onLoad={setInputs} theme={theme} />
+
+              <section className="card">
+                <h3>What moves the answer most?</h3>
+                <p className="muted small">Each row changes one input up or down and shows Roth's advantage (or disadvantage) at age {deferred.endAge}. Longest bars matter most.</p>
+                <Tornado base={sens.base} rows={sens.rows} theme={theme} />
+              </section>
+
               <section className="card">
                 <h3>What if you retired somewhere else?</h3>
                 <p className="muted small">
@@ -220,6 +232,12 @@ export default function App() {
                   Outlined: {STATE_BY_CODE[deferred.retirement.state]?.name}.
                 </p>
                 <StateComparisonChart data={states} theme={theme} selected={deferred.retirement.state} />
+              </section>
+
+              <section className="card">
+                <h3>Every work state × retirement state</h3>
+                <p className="muted small">Roth's advantage for each combination of where you work and where you retire, holding everything else in your plan the same.</p>
+                <StateHeatmap inputs={deferred} theme={theme} />
               </section>
 
               <section className="card">
@@ -236,7 +254,8 @@ export default function App() {
                   <li>Both strategies put the same amount into the 401(k). Traditional lowers your taxes now; that savings is invested or spent per your setting.</li>
                   <li>In retirement, each strategy withdraws enough to cover the same after-tax spending. Leftover wealth is compared at the end.</li>
                   <li>2026 federal brackets, standard deduction, senior deduction, Social Security taxation, capital-gains rates and NIIT; 2026 state brackets for all 50 states + DC; NYC tax; state retirement-income exclusions; required minimum distributions at 75.</li>
-                  <li>Not yet modeled: tax credits, itemized deductions, NY's high-income recapture, some state-specific retirement breaks, market randomness (Monte Carlo is planned).</li>
+                  <li>New York's supplemental tax on incomes above $107,650 is included.</li>
+                  <li>Not yet modeled: tax credits, itemized deductions, some state-specific retirement breaks, Roth conversions, market randomness (Monte Carlo is planned).</li>
                 </ul>
                 <p className="muted small">For education only, not tax or investment advice. Tax data: IRS Rev. Proc. 2025-32 and Notice 2025-67; Tax Foundation 2026 state income tax table.</p>
               </section>

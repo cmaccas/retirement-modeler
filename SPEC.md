@@ -82,7 +82,11 @@ fixed ones: Social Security taxation thresholds, NIIT thresholds).
 
 **Local**: NYC brackets on NY taxable income, or a custom flat % on state AGI.
 
-**Known simplifications (Phase 1)**: no NY supplemental "recapture" tax, no tax
+**New York supplemental tax** (added Phase 2): above $107,650 of NY AGI the benefit of
+lower brackets is recaptured, phased in over $50,000 of AGI per tier, so high earners pay
+their top bracket rate on all taxable income (flat 10.9% above $25M AGI).
+
+**Known simplifications**: no tax
 credits (child, earned income, state credits), state personal-exemption credits ignored,
 no itemized deductions, FICA ignored (identical across strategies), no state-specific
 indexing schedules.
@@ -115,12 +119,19 @@ indexing schedules.
 - Retirement-state comparison: Roth advantage for every retirement state, given your
   current state.
 - Year-by-year table view.
+- (Phase 2) Saved scenarios, compared side by side (stored in the visitor's browser).
+- (Phase 2) Sensitivity chart: each key input moved down/up one at a time, showing the
+  resulting Roth advantage; rows sorted by swing.
+- (Phase 2) Heatmap of Roth advantage for all 51 × 51 work-state × retirement-state pairs,
+  computed in a web worker.
 
 ## 6. Roadmap
 
-- Phase 2: saved-scenario comparison, sensitivity (tornado) chart, current×retirement
-  state heatmap (web worker), Roth IRA / backdoor as an extra-money option, Roth
-  conversions in low-income years, NY recapture, state SS exemptions detail.
+- Phase 2 (done): NY recapture, saved-scenario comparison, sensitivity chart, work×retirement
+  state heatmap. Hosting moved to GitHub Pages (Netlify account blocked by credits).
+- Phase 2b (next): Roth IRA / backdoor Roth as an extra-money option, Roth conversions in
+  low-income years, state Social Security exemption detail, remaining state retirement breaks
+  (ME, VA, HI).
 - Phase 3: **Monte Carlo returns** (historical bootstrap + lognormal), success-probability
   bands.
 - Ongoing: annual tax-data refresh (IRS Rev. Proc., Tax Foundation state table).
