@@ -1,0 +1,249 @@
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { simulate, compareRetirementStates, STATE_BY_CODE, type Inputs, type StrategyResult } from './engine';
+import { DEFAULT_INPUTS } from './engine';
+import { Money, Percent, Num, Select, Toggle, LocationField, Section } from './ui/fields';
+import { StrategyLineChart, StateComparisonChart } from './ui/charts';
+import { usd, usdShort, pct } from './ui/format';
+import { useTheme, seriesColor } from './ui/theme';
+import { readInputsFromHash, writeInputsToHash } from './ui/urlState';
+
+function locationLabel(loc: Inputs['current']) {
+  const st = STATE_BY_CODE[loc.state]?.name ?? loc.state;
+  if (loc.local.kind === 'nyc') return 'New York City';
+  return st;
+}
+
+function Headline({ trad, roth, inputs }: { trad: StrategyResult; roth: StrategyResult; inputs: Inputs }) {
+  const diff = roth.endingAfterTaxReal - trad.endingAfterTaxReal;
+  const winner = diff >= 0 ? 'Roth' : 'Traditional';
+  const loser = diff >= 0 ? trad : roth;
+  const rel = loser.endingAfterTaxReal > 0 ? Math.abs(diff) / loser.endingAfterTaxReal : 0;
+  return (
+    <section className="headline card">
+      <p className="eyebrow">At age {inputs.endAge}, in today's dollars, after taxes</p>
+      <h2>
+        <span className={diff >= 0 ? 'win-roth' : 'win-trad'}>{winner}</span> leaves you{' '}
+        <strong>{usd(Math.abs(diff))}</strong> more <span className="muted">({pct(rel)})</span>
+      </h2>
+      <p className="muted">
+        Working in {locationLabel(inputs.current)}, retiring in {locationLabel(inputs.retirement)}, investing{' '}
+        {pct(inputs.extraInvestPct, 0)} of Traditional's tax savings.
+      </p>
+    </section>
+  );
+}
+
+function SummaryCards({ results }: { results: StrategyResult[] }) {
+  const theme = useTheme();
+  return (
+    <div className="summary">
+      {results.map((r) => (
+        <div className="card stat" key={r.strategy.id}>
+          <div className="stat-title"><span className="key" style={{ background: seriesColor(theme, r.strategy.id) }} />{r.strategy.label}</div>
+          <div className="stat-value">{usdShort(r.endingAfterTaxReal)}</div>
+          <div className="stat-sub">ending after-tax wealth</div>
+          <dl>
+            <dt>Lifetime taxes</dt><dd>{usdShort(r.lifetimeTaxReal)}</dd>
+            {r.totalSpentExtraReal > 0 && (<><dt>Tax savings spent</dt><dd>{usdShort(r.totalSpentExtraReal)}</dd></>)}
+            <dt>Money lasts</dt><dd>{r.depletionAge ? `Runs out at ${r.depletionAge}` : 'Whole plan'}</dd>
+          </dl>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function YearTable({ results }: { results: StrategyResult[] }) {
+  const [id, setId] = useState(results[0].strategy.id);
+  const r = results.find((x) => x.strategy.id === id) ?? results[0];
+  return (
+    <details className="card table-card">
+      <summary>Year-by-year table</summary>
+      <div className="table-tabs">
+        {results.map((x) => (
+          <button key={x.strategy.id} className={x.strategy.id === id ? 'active' : ''} onClick={() => setId(x.strategy.id)}>{x.strategy.label}</button>
+        ))}
+      </div>
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Year</th><th>Age</th><th>Salary</th><th>Trad in</th><th>Roth in</th><th>Match</th><th>Extra invested</th>
+              <th>Trad out</th><th>Roth out</th><th>Taxable out</th><th>Soc. Sec.</th><th>Fed tax</th><th>State tax</th><th>Local tax</th>
+              <th>Traditional</th><th>Roth</th><th>Taxable</th><th>After-tax (today $)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {r.rows.map((row) => (
+              <tr key={row.year} className={row.shortfall > 1 ? 'shortfall' : ''}>
+                <td>{row.year}</td><td>{row.age}</td>
+                {[row.salary, row.contribTrad, row.contribRoth, row.match, row.extraInvested, row.withdrawTrad, row.withdrawRoth,
+                  row.withdrawTaxable, row.socialSecurity, row.fedTax, row.stateTax, row.localTax, row.balTrad, row.balRoth,
+                  row.balTaxable, row.afterTaxNetWorthReal].map((v, i) => <td key={i}>{v ? usd(v) : '–'}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="muted small">Nominal dollars except the last column. Rows in red couldn't fully fund the spending target.</p>
+    </details>
+  );
+}
+
+export default function App() {
+  const [inputs, setInputs] = useState<Inputs>(() => readInputsFromHash());
+  const [copied, setCopied] = useState(false);
+  const theme = useTheme();
+  const set = <K extends keyof Inputs>(k: K) => (v: Inputs[K]) => setInputs((p) => ({ ...p, [k]: v }));
+
+  useEffect(() => { writeInputsToHash(inputs); }, [inputs]);
+
+  const deferred = useDeferredValue(inputs);
+  const sim = useMemo(() => simulate(deferred), [deferred]);
+  const states = useMemo(() => compareRetirementStates(deferred), [deferred]);
+  const trad = sim.results.find((r) => r.strategy.id === 'trad')!;
+  const roth = sim.results.find((r) => r.strategy.id === 'roth')!;
+  const valid = inputs.currentAge < inputs.endAge && inputs.retirementAge <= inputs.endAge;
+
+  return (
+    <div className="app">
+      <header className="top">
+        <div>
+          <h1>Traditional vs Roth 401(k)</h1>
+          <p className="muted">See which one leaves you richer, based on where you live, where you retire, and what you do with the tax savings.</p>
+        </div>
+        <div className="top-actions">
+          <button onClick={() => { navigator.clipboard?.writeText(window.location.href); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>
+            {copied ? 'Link copied' : 'Copy scenario link'}
+          </button>
+          <button className="ghost" onClick={() => setInputs(DEFAULT_INPUTS)}>Reset</button>
+        </div>
+      </header>
+
+      <div className="layout">
+        <aside className="inputs">
+          <Section title="You">
+            <Select label="Filing status" value={inputs.filingStatus} onChange={set('filingStatus')}
+              options={[{ value: 'single', label: 'Single' }, { value: 'mfj', label: 'Married filing jointly' }]} />
+            <div className="row3">
+              <Num label="Age now" value={inputs.currentAge} min={18} max={80} onChange={set('currentAge')} />
+              <Num label="Retire at" value={inputs.retirementAge} min={30} max={80} onChange={set('retirementAge')} />
+              <Num label="Plan to" value={inputs.endAge} min={60} max={110} onChange={set('endAge')} hint="Planning horizon (life expectancy)." />
+            </div>
+          </Section>
+
+          <Section title="Income & 401(k)">
+            <Money label="Salary (today)" value={inputs.salary} onChange={set('salary')} hint="Household wages for married filers." />
+            <Percent label="Annual raise" value={inputs.salaryGrowth} onChange={set('salaryGrowth')} />
+            <Select label="Contribution" value={inputs.contributionMode} onChange={set('contributionMode')}
+              options={[{ value: 'percent', label: '% of salary' }, { value: 'max', label: 'Max out every year' }]} />
+            {inputs.contributionMode === 'percent' && (
+              <Percent label="Contribution rate" value={inputs.contributionPct} onChange={set('contributionPct')} />
+            )}
+            <Toggle label="Include age-50+ catch-up" checked={inputs.includeCatchUp} onChange={set('includeCatchUp')}
+              hint="Catch-ups must be Roth for people whose prior-year wages exceed $150k (SECURE 2.0)." />
+            <Percent label="Employer match (% of salary)" value={inputs.employerMatchPct} onChange={set('employerMatchPct')} hint="Match is pre-tax (Traditional) in both strategies." />
+            <div className="row2">
+              <Money label="Traditional balance now" value={inputs.startTrad} onChange={set('startTrad')} />
+              <Money label="Roth balance now" value={inputs.startRoth} onChange={set('startRoth')} />
+            </div>
+          </Section>
+
+          <Section title="Where you live">
+            <LocationField label="Now:" value={inputs.current} onChange={set('current')} />
+            <LocationField label="In retirement:" value={inputs.retirement} onChange={set('retirement')} />
+          </Section>
+
+          <Section title="Traditional's tax savings">
+            <Percent label="Share invested (rest is spent)" value={inputs.extraInvestPct} step={5} min={0} max={100} onChange={(v) => set('extraInvestPct')(Math.min(1, Math.max(0, v)))}
+              hint="Traditional lowers your tax bill today. This is how much of that savings you invest in a taxable brokerage account." />
+            <div className="row2">
+              <Money label="Taxable account now" value={inputs.startTaxable} onChange={set('startTaxable')} />
+              <Money label="Its cost basis" value={inputs.startTaxableBasis} onChange={set('startTaxableBasis')} />
+            </div>
+          </Section>
+
+          <Section title="Retirement">
+            <Money label="Spending per year (today $, after tax)" value={inputs.retirementSpending} onChange={set('retirementSpending')} />
+            <div className="row2">
+              <Money label="Social Security (today $)" value={inputs.socialSecurity} onChange={set('socialSecurity')} hint="Annual household benefit estimate from ssa.gov." />
+              <Num label="Claim at" value={inputs.ssClaimAge} min={62} max={70} onChange={set('ssClaimAge')} />
+            </div>
+            <Select label="Withdraw from first" value={inputs.withdrawalOrder} onChange={set('withdrawalOrder')}
+              options={[{ value: 'taxable-first', label: 'Taxable, then Traditional, then Roth' }, { value: 'traditional-first', label: 'Traditional, then taxable, then Roth' }]} />
+            <Select label="Fill low brackets with Traditional" value={String(inputs.fillBracketRate)} onChange={(v) => set('fillBracketRate')(Number(v))}
+              hint="Each year, withdraw Traditional money up to the top of this federal bracket, even if you don't need it all (the extra is reinvested)."
+              options={[{ value: '0', label: 'Off' }, { value: '0.1', label: 'Up to 10% bracket' }, { value: '0.12', label: 'Up to 12% bracket' }, { value: '0.22', label: 'Up to 22% bracket' }, { value: '0.24', label: 'Up to 24% bracket' }]} />
+          </Section>
+
+          <Section title="Markets & tax law" defaultOpen={false}>
+            <div className="row2">
+              <Percent label="Return before retiring" value={inputs.returnPre} onChange={set('returnPre')} />
+              <Percent label="Return in retirement" value={inputs.returnPost} onChange={set('returnPost')} />
+            </div>
+            <div className="row2">
+              <Percent label="Inflation" value={inputs.inflation} onChange={set('inflation')} />
+              <Percent label="Dividend yield" value={inputs.dividendYield} step={0.1} onChange={set('dividendYield')} hint="Taxed every year in the taxable account." />
+            </div>
+            <Num label="Federal tax rates in retirement (× today)" value={inputs.fedRateMultiplierRetirement} step={0.05} min={0.5} max={2} onChange={set('fedRateMultiplierRetirement')}
+              hint="1.0 = today's law. 1.2 = rates 20% higher in retirement." />
+            <Toggle label="Brackets rise with inflation" checked={inputs.indexBrackets} onChange={set('indexBrackets')} />
+            <Percent label="Heirs' tax rate on leftover Traditional" value={inputs.heirTaxRate} onChange={set('heirTaxRate')}
+              hint="Used to value Traditional balances after tax. Roth and taxable (stepped-up basis) pass tax-free." />
+            <Toggle label="Also show a custom split" checked={inputs.customRothPct != null} onChange={(on) => set('customRothPct')(on ? 0.5 : null)} />
+            {inputs.customRothPct != null && (
+              <Percent label="Custom: share to Roth" value={inputs.customRothPct} step={5} onChange={(v) => set('customRothPct')(Math.min(1, Math.max(0, v)))} />
+            )}
+          </Section>
+        </aside>
+
+        <main className="results">
+          {!valid ? (
+            <div className="card">Check your ages: the plan must end after your current and retirement ages.</div>
+          ) : (
+            <>
+              <Headline trad={trad} roth={roth} inputs={deferred} />
+              <SummaryCards results={sim.results} />
+
+              <section className="card">
+                <h3>After-tax wealth over time</h3>
+                <p className="muted small">Today's dollars. Traditional balances count at (1 − heirs' tax rate).</p>
+                <StrategyLineChart results={sim.results} theme={theme} retirementAge={deferred.retirementAge} kind="networth" inflation={deferred.inflation} />
+              </section>
+
+              <section className="card">
+                <h3>What if you retired somewhere else?</h3>
+                <p className="muted small">
+                  Roth's advantage at age {deferred.endAge} for each retirement state, keeping everything else the same.{' '}
+                  <span className="legend-inline"><span className="key" style={{ background: theme.roth }} />Roth wins</span>{' '}
+                  <span className="legend-inline"><span className="key" style={{ background: theme.trad }} />Traditional wins</span>{' '}
+                  Outlined: {STATE_BY_CODE[deferred.retirement.state]?.name}.
+                </p>
+                <StateComparisonChart data={states} theme={theme} selected={deferred.retirement.state} />
+              </section>
+
+              <section className="card">
+                <h3>Taxes paid each year</h3>
+                <p className="muted small">Federal + state + local, today's dollars.</p>
+                <StrategyLineChart results={sim.results} theme={theme} retirementAge={deferred.retirementAge} kind="tax" inflation={deferred.inflation} />
+              </section>
+
+              <YearTable results={sim.results} />
+
+              <section className="card notes">
+                <h3>How this works</h3>
+                <ul>
+                  <li>Both strategies put the same amount into the 401(k). Traditional lowers your taxes now; that savings is invested or spent per your setting.</li>
+                  <li>In retirement, each strategy withdraws enough to cover the same after-tax spending. Leftover wealth is compared at the end.</li>
+                  <li>2026 federal brackets, standard deduction, senior deduction, Social Security taxation, capital-gains rates and NIIT; 2026 state brackets for all 50 states + DC; NYC tax; state retirement-income exclusions; required minimum distributions at 75.</li>
+                  <li>Not yet modeled: tax credits, itemized deductions, NY's high-income recapture, some state-specific retirement breaks, market randomness (Monte Carlo is planned).</li>
+                </ul>
+                <p className="muted small">For education only, not tax or investment advice. Tax data: IRS Rev. Proc. 2025-32 and Notice 2025-67; Tax Foundation 2026 state income tax table.</p>
+              </section>
+            </>
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}
