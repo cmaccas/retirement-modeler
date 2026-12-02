@@ -48,12 +48,15 @@ function EndLabel(props: { x?: number; y?: number; index?: number; value?: numbe
   );
 }
 
-export function StrategyLineChart({ results, theme, retirementAge, kind, inflation }: {
-  results: StrategyResult[]; theme: Theme; retirementAge: number; kind: 'networth' | 'tax'; inflation: number;
+export type Dollars = 'real' | 'nominal';
+
+export function StrategyLineChart({ results, theme, retirementAge, kind, inflation, dollars = 'real' }: {
+  results: StrategyResult[]; theme: Theme; retirementAge: number; kind: 'networth' | 'tax'; inflation: number; dollars?: Dollars;
 }) {
+  const real = dollars === 'real';
   const data = kind === 'networth'
-    ? mergeByAge(results, (r) => r.afterTaxNetWorthReal, false, inflation)
-    : mergeByAge(results, (r) => r.totalTax, true, inflation);
+    ? mergeByAge(results, (r) => (real ? r.afterTaxNetWorthReal : r.afterTaxNetWorth), false, inflation)
+    : mergeByAge(results, (r) => r.totalTax, real, inflation);
   const shortName = (id: string, label: string) => (id === 'trad' ? 'Traditional' : id === 'roth' ? 'Roth' : label);
   return (
     <ResponsiveContainer width="100%" height={340}>
@@ -120,5 +123,14 @@ export function StateComparisonChart({ data, theme, selected }: { data: StateCom
         </Bar>
       </BarChart>
     </ResponsiveContainer>
+  );
+}
+
+export function DollarsToggle({ value, onChange }: { value: Dollars; onChange: (v: Dollars) => void }) {
+  return (
+    <div className="seg" role="group" aria-label="Dollar basis">
+      <button className={value === 'real' ? 'active' : ''} aria-pressed={value === 'real'} onClick={() => onChange('real')}>Today's dollars</button>
+      <button className={value === 'nominal' ? 'active' : ''} aria-pressed={value === 'nominal'} onClick={() => onChange('nominal')}>Future dollars</button>
+    </div>
   );
 }

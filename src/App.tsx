@@ -5,7 +5,7 @@ import { StateHeatmap } from './ui/Heatmap';
 import { Scenarios } from './ui/Scenarios';
 import { DEFAULT_INPUTS } from './engine';
 import { Money, Percent, Num, Select, Toggle, LocationField, Section } from './ui/fields';
-import { StrategyLineChart, StateComparisonChart } from './ui/charts';
+import { StrategyLineChart, StateComparisonChart, DollarsToggle, type Dollars } from './ui/charts';
 import { usd, usdShort, pct } from './ui/format';
 import { useTheme, seriesColor } from './ui/theme';
 import { readInputsFromHash, writeInputsToHash } from './ui/urlState';
@@ -122,6 +122,8 @@ function YearTable({ results }: { results: StrategyResult[] }) {
 export default function App() {
   const [inputs, setInputs] = useState<Inputs>(() => readInputsFromHash());
   const [copied, setCopied] = useState(false);
+  const [wealthDollars, setWealthDollars] = useState<Dollars>('real');
+  const [taxDollars, setTaxDollars] = useState<Dollars>('real');
   const theme = useTheme();
   const set = <K extends keyof Inputs>(k: K) => (v: Inputs[K]) => setInputs((p) => ({ ...p, [k]: v }));
 
@@ -242,9 +244,17 @@ export default function App() {
               <SummaryCards results={sim.results} />
 
               <section className="card">
-                <h3>After-tax wealth over time</h3>
-                <p className="muted small">Today's dollars. Traditional balances count at (1 − heirs' tax rate).</p>
-                <StrategyLineChart results={sim.results} theme={theme} retirementAge={deferred.retirementAge} kind="networth" inflation={deferred.inflation} />
+                <div className="card-head">
+                  <h3>After-tax wealth over time</h3>
+                  <DollarsToggle value={wealthDollars} onChange={setWealthDollars} />
+                </div>
+                <p className="muted small">
+                  {wealthDollars === 'real'
+                    ? `Today's dollars (adjusted for ${pct(deferred.inflation)} inflation).`
+                    : 'Future dollars: the actual amounts you would see in each year, not adjusted for inflation.'}{' '}
+                  Includes the 401(k)s and the brokerage account; Traditional balances count at (1 − heirs' tax rate).
+                </p>
+                <StrategyLineChart results={sim.results} theme={theme} retirementAge={deferred.retirementAge} kind="networth" inflation={deferred.inflation} dollars={wealthDollars} />
               </section>
 
               <Scenarios inputs={inputs} defaults={DEFAULT_INPUTS} onLoad={setInputs} theme={theme} />
@@ -273,9 +283,12 @@ export default function App() {
               </section>
 
               <section className="card">
-                <h3>Taxes paid each year</h3>
-                <p className="muted small">Federal + state + local, today's dollars.</p>
-                <StrategyLineChart results={sim.results} theme={theme} retirementAge={deferred.retirementAge} kind="tax" inflation={deferred.inflation} />
+                <div className="card-head">
+                  <h3>Taxes paid each year</h3>
+                  <DollarsToggle value={taxDollars} onChange={setTaxDollars} />
+                </div>
+                <p className="muted small">Federal + state + local, {taxDollars === 'real' ? "today's dollars" : 'future (nominal) dollars'}.</p>
+                <StrategyLineChart results={sim.results} theme={theme} retirementAge={deferred.retirementAge} kind="tax" inflation={deferred.inflation} dollars={taxDollars} />
               </section>
 
               <YearTable results={sim.results} />
